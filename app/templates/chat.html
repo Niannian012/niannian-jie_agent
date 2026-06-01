@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>念念姐 - 陪伴小吴</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+    <div class="container">
+        <!-- 念念姐形象区 + 任务面板 -->
+        <div class="companion-area">
+            <div class="companion-image-wrapper">
+                <img id="emotionImage" src="/static/images/emotions/neutral.png"
+                     alt="念念姐" class="companion-image"
+                     onerror="this.style.display='none'; document.getElementById('emotionFallback').style.display='flex';">
+                <div id="emotionFallback" class="emotion-fallback" style="display:none;">
+                    <div class="fallback-emoji" id="fallbackEmoji">😊</div>
+                    <div class="fallback-text" id="fallbackText">平静</div>
+                </div>
+            </div>
+            <div class="emotion-label" id="emotionLabel">念念姐 · 平静</div>
+
+            <!-- 高考倒计时 -->
+            <div class="gaokao-countdown" id="gaokaoCountdown">
+                <div class="gk-label">🎯 高考倒计时</div>
+                <div class="gk-days" id="gkDays">--</div>
+                <div class="gk-sub" id="gkSub"></div>
+            </div>
+
+            <!-- 快速任务 -->
+            <div class="quick-tasks">
+                <button class="task-btn pomodoro-btn" id="pomodoroBtn" title="25分钟番茄钟">
+                    🍅 番茄钟
+                </button>
+                <button class="task-btn remind-btn" id="remindBtn" title="提醒小吴休息">
+                    💤 提醒休息
+                </button>
+            </div>
+
+            <!-- 活跃任务 -->
+            <div class="active-tasks" id="activeTasks"></div>
+        </div>
+
+        <!-- 聊天区域 -->
+        <div class="chat-area">
+            <div class="chat-header">
+                <h2>念念姐</h2>
+                <div class="chat-header-actions">
+                    <button id="memoryBtn" class="btn-header">🧠 记忆</button>
+                    <button id="ttsToggleBtn" class="btn-header active">🎵 音效</button>
+                    <button id="clearBtn" class="btn-header">🔄 重启</button>
+                </div>
+            </div>
+
+            <div class="chat-messages" id="chatMessages">
+                <div class="message system-msg">
+                    小吴~ 念念姐在呢。想聊什么都可以哦，原神、画画、吐槽、解题……姐姐都在 ❤️
+                </div>
+            </div>
+
+            <div class="chat-input-area">
+                <input type="text" id="messageInput"
+                       placeholder="小吴，想说点什么..."
+                       autocomplete="off" maxlength="500">
+                <button id="sendBtn" class="btn-send">发送</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="/static/js/sfx.js"></script>
+    <script src="/static/js/chat.js"></script>
+</body>
+</html>

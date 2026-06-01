@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NianNian Jie</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            background: transparent;
+            overflow: hidden;
+            font-family: "Microsoft YaHei", sans-serif;
+            user-select: none;
+            -webkit-app-region: drag;
+        }
+        #container { width: 100vw; height: 100vh; position: relative; }
+        canvas { display: block; }
+
+        .name-tag {
+            position: absolute;
+            bottom: 32px;
+            left: 50%; transform: translateX(-50%);
+            font-size: 14px; font-weight: 700; letter-spacing: 1px;
+            padding: 4px 14px; border-radius: 12px;
+            background: rgba(255,255,255,0.85);
+            backdrop-filter: blur(8px);
+            box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+            pointer-events: none; transition: color 0.5s; z-index: 10;
+        }
+
+        .actions {
+            position: absolute; bottom: 4px; left: 50%; transform: translateX(-50%);
+            display: flex; gap: 6px; z-index: 10;
+            -webkit-app-region: no-drag;
+        }
+        .act-btn {
+            width: 28px; height: 28px; border-radius: 50%;
+            border: none; cursor: pointer; font-size: 14px;
+            background: rgba(255,255,255,0.85);
+            backdrop-filter: blur(8px);
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+            transition: all 0.2s;
+            display: flex; align-items: center; justify-content: center;
+        }
+        .act-btn:hover { transform: scale(1.15); background: white; }
+        .act-btn.chat { background: #ff6b81; color: white; }
+        .act-btn.chat:hover { box-shadow: 0 4px 14px rgba(255,107,129,0.4); }
+
+        .bubble {
+            position: absolute; top: 10px; left: 50%;
+            transform: translateX(-50%) translateY(5px);
+            background: rgba(255,255,255,0.92);
+            backdrop-filter: blur(10px);
+            border-radius: 14px; padding: 6px 14px;
+            font-size: 12px; color: #555; max-width: 170px;
+            text-align: center; box-shadow: 0 4px 16px rgba(0,0,0,0.08);
+            opacity: 0; transition: all 0.3s;
+            pointer-events: none; z-index: 20;
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+        .bubble.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+        .bubble::after {
+            content: '';
+            position: absolute; bottom: -5px; left: 50%; margin-left: -5px;
+            width: 10px; height: 10px;
+            background: rgba(255,255,255,0.92);
+            border-radius: 2px; transform: rotate(45deg);
+        }
+    </style>
+</head>
+<body>
+    <div id="container">
+        <div class="bubble" id="bubble"></div>
+        <div class="name-tag" id="nameTag">念念姐 · 平静</div>
+        <div class="actions">
+            <button class="act-btn chat" id="chatBtn" title="聊天">💬</button>
+            <button class="act-btn" id="patBtn" title="摸摸头">👋</button>
+            <button class="act-btn" id="closeBtn" title="关闭">✕</button>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/pixi.js-legacy@5.3.12/dist/pixi-legacy.min.js"></script>
+    <script src="https://cubism.live2d.com/sdk-web/cubismcore/live2dcubismcore.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/pixi-live2d-display@0.3.1/dist/index.min.js"></script>
+
+    <script>
+    // ============================================================
+    // 👇 换模型只需要改这一行！指向你的 model3.json 文件路径
+    // ============================================================
+    const MODEL_URL = '/static/live2d/shizuku.model3.json';
+
+    (async function() {
+        const container = document.getElementById('container');
+        const bubble = document.getElementById('bubble');
+        const nameTag = document.getElementById('nameTag');
+
+        let model = null;
+        let currentEmotion = 'neutral';
+        let currentExpression = 'f01';
+        let lastReply = '';
+        let messageCount = 0;
+
+        // 按钮
+        document.getElementById('chatBtn').addEventListener('click', () => {
+            if (window.pywebview) window.pywebview.api.open_chat();
+            else window.open('/', '_blank');
+        });
+
+        document.getElementById('patBtn').addEventListener('click', () => {
+            if (!model) return;
+            // 安全触发动作（模型可能没有 motions）
+            try { model.motion('tap_body'); } catch(e) {}
+            try { model.motion('shake'); } catch(e) {}
+        });
+
+        document.getElementById('closeBtn').addEventListener('click', () => {
+            if (window.pywebview) window.pywebview.api.close_pet();
+            else window.close();
+        });
+
+        // 情绪 → Live2D 表情（模型没有表情时自动跳过）
+
+        // 情绪 → 名字颜色
+        const EMOTION_COLORS = {
+            happy:'#ff6b81', sad:'#6b8cff', angry:'#ff6b6b',
+            surprised:'#ffb347', shy:'#ff9ff3', neutral:'#a29bfe',
+        };
+
+        // 检查库是否加载
+        if (typeof PIXI === 'undefined') {
+            loadingDiv.textContent = 'PIXI.js 加载失败';
+            loadingDiv.style.color = '#ff4444';
+            throw new Error('PIXI not loaded');
+        }
+        if (!PIXI.live2d) {
+            loadingDiv.textContent = 'Live2D 插件加载失败';
+            loadingDiv.style.color = '#ff4444';
+            throw new Error('PIXI.live2d not loaded');
+        }
+
+        // ===== PIXI + Live2D =====
+        const app = new PIXI.Application({
+            width: 300, height: 340,
+            transparent: true,
+            forceCanvas: true,       // Canvas2D 渲染（pywebview 兼容）
+        });
+        container.insertBefore(app.view, container.firstChild);
+        app.view.style.width = '100%';
+        app.view.style.height = '100%';
+
+        // 加载状态提示
+        const loadingDiv = document.createElement('div');
+        loadingDiv.style.cssText = 'position:absolute;top:40%;left:50%;transform:translateX(-50%);text-align:center;color:#ff6b81;font-size:13px;z-index:100;pointer-events:none;';
+        loadingDiv.textContent = '加载中...';
+        container.appendChild(loadingDiv);
+
+        try {
+            model = await PIXI.live2d.Live2DModel.from(MODEL_URL);
+            app.stage.addChild(model);
+            model.scale.set(0.16);
+            model.x = 150;
+            model.y = 160;
+            loadingDiv.remove();
+            console.log('Live2D model loaded!');
+        } catch(e) {
+            loadingDiv.textContent = '加载失败: ' + String(e).slice(0, 50);
+            loadingDiv.style.cssText += 'color:#ff4444;font-size:11px;';
+            // 画个红框确认canvas在渲染
+            const g = new PIXI.Graphics();
+            g.beginFill(0xFF0000);
+            g.drawRect(50, 50, 200, 200);
+            g.endFill();
+            app.stage.addChild(g);
+            console.error('Model load failed:', e);
+        }
+
+        // ===== 情绪轮询 + 生动反应 =====
+        async function pollEmotion() {
+            try {
+                const resp = await fetch('/api/emotion');
+                const data = await resp.json();
+                const dominant = data.dominant;
+
+                // 更新表情（如果模型有表情）
+                if (dominant !== currentEmotion && model) {
+                    try { model.motion('idle'); } catch(e) {}
+                }
+                currentEmotion = dominant;
+
+                // 名字颜色
+                nameTag.style.color = EMOTION_COLORS[dominant] || '#a29bfe';
+                nameTag.textContent = `念念姐 · ${data.dominant_label}`;
+
+                // 新消息 → 反应
+                const histResp = await fetch('/api/history');
+                const histData = await histResp.json();
+                const msgs = histData.messages || [];
+                const last = [...msgs].reverse().find(m => m.role === 'assistant');
+                if (last && last.content !== lastReply) {
+                    lastReply = last.content;
+                    showBubble(lastReply);
+                    // 收到新消息 → 小反应
+                    if (model) {
+                        try { model.motion('tap_body'); } catch(e) {}
+                        try { model.motion('shake'); } catch(e) {}
+                    }
+                }
+            } catch(e) {}
+        }
+
+        function showBubble(text) {
+            const short = text.length > 24 ? text.slice(0, 21) + '...' : text;
+            bubble.textContent = short;
+            bubble.classList.add('show');
+            clearTimeout(window._btimer);
+            window._btimer = setTimeout(() => bubble.classList.remove('show'), 5000);
+        }
+
+        pollEmotion();
+        setInterval(pollEmotion, 6000);
+
+        // 随机空闲动作
+        setInterval(() => {
+            if (!model) return;
+            try { model.motion('idle'); } catch(e) {}
+        }, 12000);
+
+        console.log('Live2D pet ready - MODEL:', MODEL_URL);
+    })();
+    </script>
+</body>
+</html>

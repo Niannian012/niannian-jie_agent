@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NianNian Jie</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            background: transparent;
+            font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+            user-select: none;
+            -webkit-app-region: drag;
+            overflow: hidden;
+        }
+
+        .pet {
+            width: 240px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 12px 8px 8px;
+            position: relative;
+        }
+
+        /* 粒子 */
+        .particles {
+            position: absolute; top: 0; left: 0;
+            width: 100%; height: 100%;
+            pointer-events: none; z-index: 1;
+        }
+        .particle {
+            position: absolute;
+            animation: floatUp 3.5s ease-in infinite;
+            opacity: 0;
+        }
+        @keyframes floatUp {
+            0%   { transform: translateY(0) scale(0); opacity: 0; }
+            15%  { opacity: 1; }
+            100% { transform: translateY(-200px) scale(1.1); opacity: 0; }
+        }
+
+        /* 光晕 */
+        .glow {
+            position: absolute;
+            width: 140px; height: 140px;
+            border-radius: 50%;
+            top: 50px; left: 50%;
+            transform: translateX(-50%);
+            z-index: 0; pointer-events: none;
+            transition: all 0.8s ease;
+        }
+
+        /* 头像框 */
+        .avatar-wrap {
+            width: 140px; height: 140px;
+            border-radius: 50%;
+            overflow: visible;
+            cursor: pointer;
+            transition: all 0.4s cubic-bezier(0.4,0,0.2,1);
+            -webkit-app-region: no-drag;
+            position: relative; z-index: 2;
+        }
+        .avatar-inner {
+            width: 100%; height: 100%;
+            border-radius: 50%;
+            overflow: hidden;
+            border: 3px solid rgba(255,255,255,0.95);
+            box-shadow:
+                0 4px 24px rgba(255,107,129,0.25),
+                0 8px 44px rgba(255,107,129,0.10);
+            transition: all 0.5s ease;
+            background: #fdf2f5;
+        }
+        .avatar-wrap:hover .avatar-inner {
+            transform: scale(1.06);
+            box-shadow:
+                0 6px 32px rgba(255,107,129,0.35),
+                0 12px 52px rgba(255,107,129,0.16);
+        }
+        .avatar-wrap:active .avatar-inner {
+            transform: scale(0.95);
+        }
+        .avatar-img {
+            width: 100%; height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+        .avatar-fallback {
+            width: 100%; height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 64px;
+            background: linear-gradient(145deg, #fff5f7, #fdf0f4);
+        }
+
+        /* 名字 */
+        .name-tag {
+            margin-top: 8px;
+            font-size: 14px; font-weight: 700;
+            letter-spacing: 1px;
+            padding: 4px 16px; border-radius: 12px;
+            background: rgba(255,255,255,0.9);
+            backdrop-filter: blur(8px);
+            box-shadow: 0 2px 10px rgba(0,0,0,0.06);
+            z-index: 2; transition: color 0.5s;
+        }
+
+        /* 气泡 */
+        .bubble {
+            position: absolute;
+            top: 8px; left: 50%;
+            transform: translateX(-50%) translateY(6px);
+            background: rgba(255,255,255,0.94);
+            backdrop-filter: blur(10px);
+            border-radius: 14px; padding: 6px 14px;
+            font-size: 12px; color: #555;
+            max-width: 200px; text-align: center;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+            opacity: 0; transition: all 0.3s;
+            pointer-events: none; z-index: 20;
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+        .bubble.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+        .bubble::after {
+            content: '';
+            position: absolute; bottom: -5px; left: 50%; margin-left: -5px;
+            width: 10px; height: 10px;
+            background: rgba(255,255,255,0.94);
+            border-radius: 2px; transform: rotate(45deg);
+        }
+
+        /* 按钮 */
+        .btns {
+            display: flex; gap: 8px; margin-top: 8px;
+            -webkit-app-region: no-drag; z-index: 2;
+        }
+        .btn {
+            width: 30px; height: 30px; border-radius: 50%;
+            border: none; cursor: pointer; font-size: 14px;
+            background: rgba(255,255,255,0.88);
+            backdrop-filter: blur(8px);
+            box-shadow: 0 2px 10px rgba(0,0,0,0.06);
+            transition: all 0.2s;
+            display: flex; align-items: center; justify-content: center;
+        }
+        .btn:hover { transform: scale(1.16); background: white; }
+        .btn.chat { background: linear-gradient(135deg, #ff6b81, #ff8fa3); color: white; }
+        .btn.chat:hover { box-shadow: 0 4px 16px rgba(255,107,129,0.4); }
+
+        /* 动画 */
+        @keyframes breathe {
+            0%,100% { transform: translateY(0) scale(1); }
+            50% { transform: translateY(-3px) scale(1.03); }
+        }
+        @keyframes wiggle {
+            0%,100% { transform: rotate(0); }
+            20% { transform: rotate(-5deg) scale(1.04); }
+            40% { transform: rotate(4deg) scale(1.02); }
+            60% { transform: rotate(-3deg); }
+            80% { transform: rotate(2deg); }
+        }
+        .breathing .avatar-wrap { animation: breathe 3.5s ease-in-out infinite; }
+        .wiggling .avatar-wrap { animation: wiggle 0.6s ease-in-out; }
+    </style>
+</head>
+<body>
+    <div class="pet breathing" id="petContainer">
+        <div class="particles" id="particles"></div>
+        <div class="glow" id="glowRing"></div>
+        <div class="bubble" id="bubble"></div>
+
+        <div class="avatar-wrap" id="avatarWrap" title="念念姐">
+            <div class="avatar-inner" id="avatarInner">
+                <img class="avatar-img" id="avatarImg"
+                     src="/static/images/emotions/neutral.png"
+                     onerror="this.style.display='none'; document.getElementById('avatarFallback').style.display='flex';">
+                <div class="avatar-fallback" id="avatarFallback" style="display:none;">😌</div>
+            </div>
+        </div>
+
+        <div class="name-tag" id="nameTag" style="color:#a29bfe;">念念姐 · 平静</div>
+
+        <div class="btns">
+            <button class="btn chat" id="chatBtn" title="打开聊天">💬</button>
+            <button class="btn" id="heartBtn" title="比心">❤️</button>
+            <button class="btn" id="closeBtn" title="关闭">✕</button>
+        </div>
+    </div>
+
+    <script src="/static/js/sfx.js"></script>
+    <script>
+    const container = document.getElementById('petContainer');
+    const avatarWrap = document.getElementById('avatarWrap');
+    const avatarInner = document.getElementById('avatarInner');
+    const avatarImg = document.getElementById('avatarImg');
+    const avatarFallback = document.getElementById('avatarFallback');
+    const nameTag = document.getElementById('nameTag');
+    const bubble = document.getElementById('bubble');
+    const glowRing = document.getElementById('glowRing');
+    const particlesEl = document.getElementById('particles');
+
+    let currentEmotion = 'neutral';
+    let lastReply = '';
+
+    const EMOTION_EMOJI = {
+        happy:'😊', sad:'😢', angry:'😠', surprised:'😲', shy:'😳', neutral:'😌',
+    };
+    const EMOTION_COLORS = {
+        happy:'#ff6b81', sad:'#6b8cff', angry:'#ff6b6b',
+        surprised:'#ffb347', shy:'#ff9ff3', neutral:'#a29bfe',
+    };
+    const GLOW_COLORS = {
+        happy:'rgba(255,107,129,0.18)', sad:'rgba(107,140,255,0.18)',
+        angry:'rgba(255,107,107,0.18)', surprised:'rgba(255,179,71,0.22)',
+        shy:'rgba(255,159,243,0.18)', neutral:'rgba(162,155,254,0.12)',
+    };
+
+    // 按钮
+    document.getElementById('chatBtn').addEventListener('click', () => {
+        if (window.pywebview) window.pywebview.api.open_chat();
+        else window.open('/', '_blank');
+    });
+    document.getElementById('heartBtn').addEventListener('click', () => {
+        container.classList.add('wiggling');
+        spawnHearts(8);
+        if (SFX) SFX.heart();
+        setTimeout(() => container.classList.remove('wiggling'), 600);
+    });
+    document.getElementById('closeBtn').addEventListener('click', () => {
+        if (window.pywebview) window.pywebview.api.close_pet();
+        else window.close();
+    });
+    avatarWrap.addEventListener('click', () => {
+        if (window.pywebview) window.pywebview.api.open_chat();
+        else window.open('/', '_blank');
+    });
+    avatarWrap.addEventListener('dblclick', () => {
+        container.classList.add('wiggling');
+        spawnParticles(5);
+        setTimeout(() => container.classList.remove('wiggling'), 600);
+        poll();
+    });
+
+    // 粒子
+    const PARTICLE_EMOJI = ['💕','✨','🌸','💖','🩷','💗','🌟','•'];
+    function spawnParticles(n) {
+        for (let i=0;i<n;i++) setTimeout(() => {
+            const p = document.createElement('span');
+            p.className = 'particle';
+            p.textContent = PARTICLE_EMOJI[Math.floor(Math.random()*PARTICLE_EMOJI.length)];
+            p.style.left = (25+Math.random()*50)+'%';
+            p.style.bottom = '22%';
+            p.style.fontSize = (10+Math.random()*16)+'px';
+            p.style.animationDuration = (2.5+Math.random()*3)+'s';
+            particlesEl.appendChild(p);
+            setTimeout(()=>p.remove(),4000);
+        }, i*70);
+    }
+    function spawnHearts(n) {
+        const hs = ['💕','💖','💗','❤️','🩷','💝'];
+        for (let i=0;i<n;i++) setTimeout(() => {
+            const h = document.createElement('span');
+            h.className = 'particle';
+            h.textContent = hs[Math.floor(Math.random()*hs.length)];
+            h.style.left = (20+Math.random()*60)+'%';
+            h.style.bottom = '30%';
+            h.style.fontSize = (14+Math.random()*22)+'px';
+            h.style.animationDuration = (2.5+Math.random()*3)+'s';
+            particlesEl.appendChild(h);
+            setTimeout(()=>h.remove(),4500);
+        }, i*90);
+    }
+
+    // 轮询情绪
+    async function poll() {
+        try {
+            const r = await fetch('/api/emotion');
+            const d = await r.json();
+            update(d);
+
+            const hr = await fetch('/api/history');
+            const hd = await hr.json();
+            const last = [...(hd.messages||[])].reverse().find(m=>m.role==='assistant');
+            if (last && last.content !== lastReply) {
+                lastReply = last.content;
+                showBubble(lastReply);
+                spawnParticles(2);
+                container.classList.add('wiggling');
+                setTimeout(()=>container.classList.remove('wiggling'),600);
+            }
+        } catch(e){}
+    }
+
+    function update(d) {
+        const {dominant, dominant_label, image_url} = d;
+        if (dominant !== currentEmotion) {
+            currentEmotion = dominant;
+            container.classList.add('wiggling');
+            spawnParticles(3);
+            setTimeout(()=>container.classList.remove('wiggling'),600);
+        }
+        nameTag.textContent = `念念姐 · ${dominant_label}`;
+        nameTag.style.color = EMOTION_COLORS[dominant] || '#a29bfe';
+        glowRing.style.boxShadow = `0 0 60px 20px ${GLOW_COLORS[dominant]||GLOW_COLORS.neutral}`;
+        avatarInner.style.boxShadow = `
+            0 4px 24px ${EMOTION_COLORS[dominant]}33,
+            0 8px 44px ${EMOTION_COLORS[dominant]}18
+        `;
+
+        const url = image_url + '?t=' + Date.now();
+        const img = new Image();
+        img.onload = () => {
+            avatarImg.src = url;
+            avatarImg.style.display = '';
+            avatarFallback.style.display = 'none';
+        };
+        img.onerror = () => {
+            avatarImg.style.display = 'none';
+            avatarFallback.style.display = 'flex';
+            avatarFallback.textContent = EMOTION_EMOJI[dominant]||'😌';
+        };
+        img.src = url;
+    }
+
+    function showBubble(t) {
+        const s = t.length>24?t.slice(0,21)+'...':t;
+        bubble.textContent = s;
+        bubble.classList.add('show');
+        clearTimeout(window._bt);
+        window._bt = setTimeout(()=>bubble.classList.remove('show'),5000);
+    }
+
+    poll();
+    setInterval(poll, 6000);
+    setInterval(()=>{if(Math.random()>0.7)spawnParticles(1);},12000);
+    </script>
+</body>
+</html>
